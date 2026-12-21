@@ -139,12 +139,36 @@ edit-mode tests in `Tests/Options` double as the API reference.
 ## Other modules (`toolbox.Runtime`)
 
 - **ServiceLocator** — hierarchical service container (component parents → scene → global) with bootstrappers.
-- **EventBus** — static generic `EventBus<T>` with auto-discovered `IEvent` buses.
+- **EventBus** — static generic `EventBus<T>` for `IEvent` structs/classes from any assembly (asmdefs
+  included). Each bus registers itself on first use; all buses are cleared when exiting Play mode, so it
+  is safe with domain reload disabled.
 - **DamageSystem** — `DamageReceiver<T>` with health, i-frames and a damage-mitigation pipeline.
 - **Singleton** — `SingletonBehaviour`, persistent and regulator variants.
 - **State Machine** — coroutine-based `StateMachine<T>`.
 - **Extensions** — `OrNull()`, transform/vector/layer-mask/rigidbody helpers and more.
 - **Attributes** — `[Layer]`, `[Scene]`, `[SortingLayer]` property attributes with drawers.
+
+### EventBus
+
+```csharp
+public struct PlayerDied : IEvent { public int playerId; }
+
+var binding = new EventBinding<PlayerDied>(e => Debug.Log(e.playerId)); // or new EventBinding<PlayerDied>(() => ...)
+EventBus<PlayerDied>.Register(binding);
+EventBus<PlayerDied>.Raise(new PlayerDied { playerId = 1 });
+EventBus<PlayerDied>.Deregister(binding);
+```
+
+Handlers may register or deregister bindings (including their own) while an event is being raised.
+Event types can live in any assembly: each closed `EventBus<T>` registers itself with `EventBusUtil` the
+first time it is used, and `EventBusUtil.ClearAllBuses()` runs automatically when exiting Play mode in the
+Editor. Call `EventBusUtil.ResetAll()` to remove every binding: in test `SetUp`/`TearDown`, or from a
+`[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` method if each play
+session should start with empty buses. Buses are main-thread only; the registry lock only protects
+bus registration.
+
+`EventBusUtil.EventTypes` / `EventBusTypes` are read-only snapshots of the buses used so far (they used
+to list every `IEvent` type found in `Assembly-CSharp`), and buses no longer log on startup or clear.
 
 # Development
 
