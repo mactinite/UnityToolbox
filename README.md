@@ -62,6 +62,49 @@ Space to jump (stamina cost + cooldown), hold Shift to sprint (speed buff + stam
 exhaustion). The on-screen overlay shows live attributes, tags, active effects and cooldowns.
 The demo needs the Input System package; the ability system itself has no dependencies.
 
+### Authoring definitions in code
+
+`toolbox.AbilitySystem.Authoring` builds attributes, tags, magnitudes and effects from code, for tests,
+import tools and procedural content. Everything returned is an ordinary `ScriptableObject.CreateInstance`
+instance. The caller owns it and destroys it, or creates it through an `AuthoringScope` that destroys
+everything on `Dispose()`.
+
+```csharp
+using toolbox.AbilitySystem.Authoring;
+
+var scope  = new AuthoringScope();                        // e.g. in [SetUp]; scope.Dispose() in [TearDown]
+var mood   = scope.Attribute("Attr_Mood", min: 0f, max: 1f);
+var status = scope.Tag("Status");
+var sick   = scope.Tag("Sick", parent: status);           // full path "Status.Sick"
+
+var homeless = scope.Effect(EffectBuilder.Infinite("GE_Homeless")
+    .Modifier(mood, ModifierChannel.Add, -0.6f)
+    .GrantTag(scope.Tag("Homeless")));
+
+var illness = scope.Effect(EffectBuilder.Duration("GE_Illness", 48f)
+    .Periodic(1f, executeOnApplication: true)
+    .Modifier(mood, ModifierChannel.Add, -0.01f)
+    .GrantTag(sick)
+    .StackByTarget(maxStacks: 3, refreshDurationOnStack: true));
+
+var scaled = scope.AttributeMagnitude(mood, CaptureSource.Target, CaptureTiming.OnEvaluation, coefficient: 0.5f);
+```
+
+- `EffectBuilder` covers every authored field: duration policy and duration, periodic, period and
+  execute-on-application, modifiers (inline, `ScalableFloat` or a `MagnitudeCalculation`), granted,
+  required, blocked, ongoing-required and remove-with tags, and stacking with refresh and reset flags.
+- `Build()` returns a new asset on every call, so one builder works as a template (level curves inside
+  `ScalableFloat` values are shared between builds, not copied). `WriteTo(existing)` fills an asset you
+  created yourself; for saved assets, mark it dirty yourself, and note it renames the asset.
+- Configurations the inspector only warns about are errors here: an Instant effect that is periodic,
+  grants tags, has ongoing requirements or stacks. Bad arguments also throw: a null attribute or tag, a
+  period of 0 or less, a negative or non-finite duration, or `maxStacks` below 1.
+- `AbilityAuthoring` has the static factories (`Attribute`, `Tag`, `Tags`, `AttributeMagnitude`,
+  `Modifier`) and setters for existing assets (`SetBounds`, `SetParent`, which rejects parent cycles up
+  to `GameplayTag.MaxDepth`).
+- `AuthoringScope` is for in-memory instances only; don't track assets saved through the AssetDatabase.
+- Durations and periods use whatever unit you pass to `AbilitySystemCore.Tick`.
+
 ## Options (`toolbox.Options`)
 
 Player-facing settings: a typed model, a versioned JSON file, ready-made display and quality
