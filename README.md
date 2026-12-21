@@ -105,6 +105,56 @@ var scaled = scope.AttributeMagnitude(mood, CaptureSource.Target, CaptureTiming.
 - `AuthoringScope` is for in-memory instances only; don't track assets saved through the AssetDatabase.
 - Durations and periods use whatever unit you pass to `AbilitySystemCore.Tick`.
 
+### Persistence (snapshots)
+
+`AbilitySystemCore.CaptureSnapshot(keyOf)` returns an `AbilitySystemSnapshot`: plain `[Serializable]`
+data (strings, numbers, lists, no object references) that JsonUtility or Newtonsoft can write.
+`RestoreSnapshot(snapshot, resolve)` loads it back. You name assets: `keyOf` turns an attribute, tag or
+effect asset into a stable string key, and `resolve` turns the key back into the asset (for example
+through a definition registry). `resolve` must return null for unknown keys, not throw.
+
+```csharp
+var snapshot = core.CaptureSnapshot(registry.KeyOf);
+var json = JsonUtility.ToJson(snapshot);
+// ...
+var report = core.RestoreSnapshot(JsonUtility.FromJson<AbilitySystemSnapshot>(json), registry.Resolve);
+foreach (var issue in report.Skipped) Debug.LogWarning(issue);
+```
+
+**Saved:** attribute base values; loose tags (granted directly, not by effects or active abilities) with
+their counts; each active effect's definition, level, remaining and total duration, stack count, period
+timer, inhibited state, its fixed modifier magnitudes, and attribute values the spec captured. Cooldowns
+are effects, so they persist.
+
+**Rebuilt, not saved:** current values, modifiers and effect-granted tags are rebuilt by re-applying the
+restored effects. Restoring never re-runs Instant executions, `executeOnApplication`,
+`RemoveEffectsWithTags`, application tag requirements or `MagnitudeCalculation.OnApplication`.
+
+**Restoring onto a core that already has state:** every active effect is removed and every loose tag is
+released first. Base values are then set only for attributes the core already has; attributes are never
+added, and attributes not in the snapshot keep their values. Inhibition is checked once against the final
+set of tags. Restore raises no `EffectApplied`/`EffectRemoved`/`EffectExecuted` events and raises
+`SnapshotRestored` once at the end. Tag and attribute change events **do** fire during restore, with
+in-between values: listeners that react to thresholds should ignore changes until `SnapshotRestored`.
+
+**Unknown keys** (or keys that resolve to the wrong type) are skipped and listed in
+`AbilitySnapshotReport.Skipped`; they never throw. Entries kept with a change (stack count clamped to
+`MaxStacks`, magnitudes re-evaluated because the definition's modifier rows changed, timers restarted
+because the duration policy changed) are listed in `Adjusted`. Capture leaves out objects `keyOf` returns
+null for and reports them.
+
+**Limitations**
+- Granted abilities and active ability state are not saved; grant abilities again on load. Tags owned
+  by active abilities are left alone by restore.
+- Effects restore with this core as their source unless you pass `sourceKeyOf` at capture and
+  `resolveSource` at restore. Unresolved sources fall back to this core (reported in `Adjusted`).
+- The spec's `Instigator` is not saved; restored specs have a null instigator.
+- Modifiers are re-added in active-effect order, so when several `Override` modifiers target one
+  attribute, the winner after a restore can differ from the live winner.
+- If `resolve` or a change callback throws, the core is left partly restored; restore again.
+- Times are stored in whatever unit you pass to `Tick`.
+- Snapshots carry a `version` (currently 1). Newer versions are loaded as far as possible and reported.
+
 ## Options (`toolbox.Options`)
 
 Player-facing settings: a typed model, a versioned JSON file, ready-made display and quality

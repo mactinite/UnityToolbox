@@ -9,7 +9,7 @@ namespace toolbox.AbilitySystem
     /// own — <see cref="AbilitySystemComponent"/> is the standard MonoBehaviour host, and tests drive
     /// a core directly.
     /// </summary>
-    public sealed class AbilitySystemCore
+    public sealed partial class AbilitySystemCore
     {
         private readonly List<ActiveGameplayEffect> activeEffects = new();
         private readonly List<ActiveGameplayEffect> effectTickBuffer = new();

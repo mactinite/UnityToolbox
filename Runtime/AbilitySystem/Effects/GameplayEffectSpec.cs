@@ -1,7 +1,23 @@
+using System;
 using System.Collections.Generic;
 
 namespace toolbox.AbilitySystem
 {
+    /// <summary>One attribute value a <see cref="GameplayEffectSpec"/> captured (see <see cref="GameplayEffectSpec.CaptureAttribute"/>).</summary>
+    public readonly struct CapturedAttributeValue
+    {
+        public readonly AttributeDefinition Attribute;
+        public readonly CaptureSource From;
+        public readonly float Value;
+
+        public CapturedAttributeValue(AttributeDefinition attribute, CaptureSource from, float value)
+        {
+            Attribute = attribute;
+            From = from;
+            Value = value;
+        }
+    }
+
     /// <summary>
     /// A runtime instance of a <see cref="GameplayEffectDefinition"/>, created by the source owner and
     /// carrying everything context-dependent: level, instigator, and attribute values snapshot at
@@ -39,6 +55,30 @@ namespace toolbox.AbilitySystem
 
             capturedAttributes ??= new Dictionary<(AttributeDefinition, CaptureSource), float>();
             capturedAttributes[(attribute, from)] = ReadLiveValue(attribute, from);
+        }
+
+        /// <summary>Copies every captured attribute value into <paramref name="results"/> (cleared first). Debug and persistence.</summary>
+        public void GetCapturedAttributes(List<CapturedAttributeValue> results)
+        {
+            if (results == null)
+                throw new ArgumentNullException(nameof(results));
+
+            results.Clear();
+            if (capturedAttributes == null)
+                return;
+
+            foreach (var pair in capturedAttributes)
+                results.Add(new CapturedAttributeValue(pair.Key.Item1, pair.Key.Item2, pair.Value));
+        }
+
+        /// <summary>Stores a captured value as-is, without reading the live attribute (snapshot restore).</summary>
+        internal void SetCapturedAttribute(AttributeDefinition attribute, CaptureSource from, float value)
+        {
+            if (attribute == null)
+                return;
+
+            capturedAttributes ??= new Dictionary<(AttributeDefinition, CaptureSource), float>();
+            capturedAttributes[(attribute, from)] = value;
         }
 
         public bool TryGetCapturedAttribute(AttributeDefinition attribute, CaptureSource from, out float value)

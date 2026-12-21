@@ -34,6 +34,20 @@ namespace toolbox.AbilitySystem
             return instance;
         }
 
+        /// <summary>Number of attributes on this owner.</summary>
+        public int Count => attributes.Count;
+
+        /// <summary>Copies every attribute instance into <paramref name="results"/> (cleared first).</summary>
+        public void GetAttributes(List<AttributeInstance> results)
+        {
+            if (results == null)
+                throw new ArgumentNullException(nameof(results));
+
+            results.Clear();
+            foreach (var instance in attributes.Values)
+                results.Add(instance);
+        }
+
         public bool HasAttribute(AttributeDefinition definition) =>
             definition != null && attributes.ContainsKey(definition);
 
