@@ -104,6 +104,14 @@ var scaled = scope.AttributeMagnitude(mood, CaptureSource.Target, CaptureTiming.
   to `GameplayTag.MaxDepth`).
 - `AuthoringScope` is for in-memory instances only; don't track assets saved through the AssetDatabase.
 - Durations and periods use whatever unit you pass to `AbilitySystemCore.Tick`.
+- Timers are `double`. `Tick(double)` advances them exactly; `Tick(float)` forwards to it. A timer counts as
+  reached when it is within `AbilitySystemCore.TimeEpsilon` (default 1e-6 of your unit) plus 2^-24 of the
+  authored duration or period of zero, because fixed steps such as 1/60 are not exact in binary and would
+  otherwise fire one tick late. A period that lands inside that window re-arms to exactly one period, so
+  long-running periodic effects don't drift. Keep `TimeEpsilon` well below your smallest tick: a period no
+  longer than twice the tolerance gets no tolerance (so it can't loop forever), and `Tick` does not reject
+  NaN. Read `ActiveGameplayEffect.RemainingTime`/`TotalTime`/`TimeUntilPeriodTick`; the float
+  `RemainingDuration`/`TotalDuration` are obsolete.
 
 ### Persistence (snapshots)
 
@@ -153,7 +161,8 @@ null for and reports them.
   attribute, the winner after a restore can differ from the live winner.
 - If `resolve` or a change callback throws, the core is left partly restored; restore again.
 - Times are stored in whatever unit you pass to `Tick`.
-- Snapshots carry a `version` (currently 1). Newer versions are loaded as far as possible and reported.
+- Snapshots carry a `version` (currently 2: timers are doubles). Version 1 snapshots (float timers) restore
+  with their float values. Newer versions are loaded as far as possible and reported.
 
 ## Options (`toolbox.Options`)
 

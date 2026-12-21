@@ -75,15 +75,15 @@ namespace toolbox.AbilitySystem
                 if (definitionKey == null)
                     continue;
 
-                var isInfinite = float.IsPositiveInfinity(active.TotalDuration);
+                var isInfinite = active.IsInfinite;
                 var entry = new ActiveEffectSnapshot
                 {
                     definitionKey = definitionKey,
                     sourceKey = SourceKeyOf(sourceKeyOf, spec.Source, definitionKey, report),
                     level = spec.Level,
                     isInfinite = isInfinite,
-                    remainingDuration = isInfinite ? 0f : active.RemainingDuration,
-                    totalDuration = isInfinite ? 0f : active.TotalDuration,
+                    remainingDuration = isInfinite ? 0d : active.RemainingTime,
+                    totalDuration = isInfinite ? 0d : active.TotalTime,
                     stackCount = active.StackCount,
                     timeUntilPeriodTick = active.timeUntilPeriodTick,
                     isInhibited = active.IsInhibited,
@@ -163,7 +163,7 @@ namespace toolbox.AbilitySystem
                 ClearLooseTags();
                 RestoreAttributes(snapshot.attributes, resolve, report);
                 RestoreLooseTags(snapshot.looseTags, resolve, report);
-                RestoreEffects(snapshot.effects, resolve, resolveSource, report);
+                RestoreEffects(snapshot.effects, snapshot.version, resolve, resolveSource, report);
             }
             finally
             {
@@ -260,6 +260,7 @@ namespace toolbox.AbilitySystem
 
         private void RestoreEffects(
             List<ActiveEffectSnapshot> entries,
+            int version,
             Func<string, Object> resolve,
             Func<string, AbilitySystemCore> resolveSource,
             AbilitySnapshotReport report)
@@ -304,7 +305,7 @@ namespace toolbox.AbilitySystem
                 }
 
                 var active = new ActiveGameplayEffect(spec);
-                RestoreTimers(active, entry, report);
+                RestoreTimers(active, entry, version, report);
 
                 var stacks = Math.Clamp(entry.stackCount, 1, Math.Max(1, definition.MaxStacks));
                 if (stacks != entry.stackCount)
@@ -325,10 +326,12 @@ namespace toolbox.AbilitySystem
             }
         }
 
-        private static void RestoreTimers(ActiveGameplayEffect active, ActiveEffectSnapshot entry, AbilitySnapshotReport report)
+        private static void RestoreTimers(ActiveGameplayEffect active, ActiveEffectSnapshot entry, int version, AbilitySnapshotReport report)
         {
             var definition = active.Spec.Definition;
             var key = entry.definitionKey;
+            var remaining = ReadTimer(entry.remainingDuration, version);
+            var total = ReadTimer(entry.totalDuration, version);
 
             if (definition.DurationPolicy == EffectDurationPolicy.Duration)
             {
@@ -336,10 +339,10 @@ namespace toolbox.AbilitySystem
                 {
                     report.Adjust(SnapshotEntryKind.Effect, key, "saved as Infinite but the definition has a duration; duration restarted");
                 }
-                else if (IsFinite(entry.remainingDuration) && IsFinite(entry.totalDuration))
+                else if (IsFinite(remaining) && IsFinite(total))
                 {
-                    active.TotalDuration = Math.Max(0f, entry.totalDuration);
-                    active.RemainingDuration = Math.Max(0f, entry.remainingDuration);
+                    active.TotalTime = Math.Max(0d, total);
+                    active.RemainingTime = Math.Max(0d, remaining);
                 }
                 else
                 {
@@ -353,8 +356,9 @@ namespace toolbox.AbilitySystem
 
             if (definition.IsPeriodic)
             {
-                if (IsFinite(entry.timeUntilPeriodTick))
-                    active.timeUntilPeriodTick = entry.timeUntilPeriodTick;
+                var periodTimer = ReadTimer(entry.timeUntilPeriodTick, version);
+                if (IsFinite(periodTimer))
+                    active.timeUntilPeriodTick = periodTimer;
                 else
                     report.Adjust(SnapshotEntryKind.Effect, key, "saved period timer is not a finite number; period restarted");
             }
@@ -482,6 +486,13 @@ namespace toolbox.AbilitySystem
             return null;
         }
 
-        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        /// <summary>
+        /// A saved timer as this build reads it. Version 1 stored floats: its numbers are rounded back to the
+        /// float they were written from, so text a serializer wrote with float digits restores the same value.
+        /// </summary>
+        private static double ReadTimer(double saved, int version) =>
+            version < 2 ? (float)saved : saved;
+
+        private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
     }
 }

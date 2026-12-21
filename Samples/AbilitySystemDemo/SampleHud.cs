@@ -61,9 +61,9 @@ namespace toolbox.Samples.AbilitySystemDemo
             for (var i = 0; i < core.ActiveEffects.Count; i++)
             {
                 var active = core.ActiveEffects[i];
-                var remaining = float.IsPositiveInfinity(active.RemainingDuration)
+                var remaining = active.IsInfinite
                     ? "∞"
-                    : $"{active.RemainingDuration:0.0}s";
+                    : $"{active.RemainingTime:0.0}s";
                 var stacks = active.StackCount > 1 ? $" ×{active.StackCount}" : string.Empty;
                 var inhibited = active.IsInhibited ? "  [inhibited]" : string.Empty;
                 GUILayout.Label($"  {active.Spec.Definition.name}{stacks}  ({remaining}){inhibited}");

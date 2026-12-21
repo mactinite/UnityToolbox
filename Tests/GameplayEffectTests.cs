@@ -242,13 +242,13 @@ namespace toolbox.Tests
 
             core.TryApplyEffect(TestAssets.MakeSpec(core, definition), out var active);
             core.Tick(5f);
-            Assert.That(active.RemainingDuration, Is.EqualTo(5f).Within(1e-3f));
+            Assert.That(active.RemainingTime, Is.EqualTo(5f).Within(1e-3f));
 
             core.TryApplyEffect(TestAssets.MakeSpec(core, definition), out var stacked);
             Assert.That(stacked, Is.SameAs(active), "aggregated onto the existing instance");
             Assert.That(active.StackCount, Is.EqualTo(2));
             Assert.That(core.Attributes.GetValue(health), Is.EqualTo(120f));
-            Assert.That(active.RemainingDuration, Is.EqualTo(10f), "refreshed on stack");
+            Assert.That(active.RemainingTime, Is.EqualTo(10f), "refreshed on stack");
 
             core.TryApplyEffect(definition);
             core.TryApplyEffect(definition);

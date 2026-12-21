@@ -17,6 +17,7 @@ namespace toolbox.AbilitySystem
         private readonly List<AbilitySpec> abilityTickBuffer = new();
         private bool inhibitionCheckRunning;
         private bool inhibitionCheckPending;
+        private double timeEpsilon = DefaultTimeEpsilon;
 
         public AbilitySystemCore()
         {
@@ -57,11 +58,48 @@ namespace toolbox.AbilitySystem
         /// <summary>Raised after an ability ends; <see cref="AbilitySpec.WasCancelled"/> tells which way.</summary>
         public event Action<AbilitySpec> AbilityEnded;
 
+        /// <summary>Default for <see cref="TimeEpsilon"/>: 1e-6 of the time unit.</summary>
+        public const double DefaultTimeEpsilon = 1e-6;
+
+        /// <summary>
+        /// How close to zero (in the unit passed to <see cref="Tick(double)"/>) an effect's remaining time or
+        /// period timer must be to count as reached. Common ticks such as 1/60 (a minute in hours) or a frame in
+        /// seconds are not exact in binary, so a timer run down by whole ticks ends a hair above or below zero;
+        /// with an exact <c>&lt;= 0</c> check it then fires one tick late about half the time.
+        /// <para>
+        /// The default, 1e-6, is far above the rounding left by many thousands of double-precision ticks
+        /// (about 1e-13 per tick for timers up to a few thousand units; 1.4e-8 after 120,000 ticks of 2000 h)
+        /// and far below any practical tick (1/60 ≈ 0.0167), so it never swallows a real tick. Durations and
+        /// periods additionally allow 2^-24 of their own length, the precision of the float they were authored
+        /// as. Keep this well below your smallest tick; at 0 only the relative allowance remains.
+        /// </para>
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Negative, NaN or infinite.</exception>
+        public double TimeEpsilon
+        {
+            get => timeEpsilon;
+            set
+            {
+                if (!(value >= 0d) || double.IsInfinity(value))
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "TimeEpsilon must be a finite value of 0 or more.");
+                timeEpsilon = value;
+            }
+        }
+
         /// <summary>
         /// Advances the system: effect durations run down, periodic effects execute, expired effects
         /// are removed, then active abilities tick. Call once per frame with scaled delta time.
+        /// Forwards to <see cref="Tick(double)"/>.
         /// </summary>
-        public void Tick(float deltaTime)
+        public void Tick(float deltaTime) => Tick((double)deltaTime);
+
+        /// <summary>
+        /// Advances the system by <paramref name="deltaTime"/> in double precision: effect durations run down,
+        /// periodic effects execute, expired effects are removed, then active abilities tick (with the delta
+        /// rounded to float). Prefer this overload for fixed steps that float cannot represent (1/60 of an
+        /// hour) and for long-running timers.
+        /// </summary>
+        public void Tick(double deltaTime)
         {
             effectTickBuffer.Clear();
             effectTickBuffer.AddRange(activeEffects);
@@ -72,7 +110,7 @@ namespace toolbox.AbilitySystem
                 if (active.isRemoved)
                     continue;
 
-                active.Tick(deltaTime, out var expired, out var periodicExecutions);
+                active.Tick(deltaTime, timeEpsilon, out var expired, out var periodicExecutions);
 
                 for (var e = 0; e < periodicExecutions && !active.isRemoved; e++)
                     ExecuteAgainstBase(active.Spec, active.StackCount);
@@ -81,10 +119,11 @@ namespace toolbox.AbilitySystem
                     RemoveEffect(active);
             }
 
+            var abilityDelta = (float)deltaTime;
             abilityTickBuffer.Clear();
             abilityTickBuffer.AddRange(grantedAbilities);
             for (var i = 0; i < abilityTickBuffer.Count; i++)
-                abilityTickBuffer[i].Tick(deltaTime);
+                abilityTickBuffer[i].Tick(abilityDelta);
         }
 
         /// <summary>
@@ -331,7 +370,7 @@ namespace toolbox.AbilitySystem
 
             // Refresh applies even at max stacks, matching the usual "re-applying a dot restarts it".
             if (definition.RefreshDurationOnStack)
-                active.RemainingDuration = active.TotalDuration;
+                active.RemainingTime = active.TotalTime;
             if (definition.ResetPeriodOnStack)
                 active.timeUntilPeriodTick = active.Spec.EvaluatePeriod();
 

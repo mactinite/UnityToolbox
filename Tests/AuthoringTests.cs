@@ -224,7 +224,7 @@ namespace toolbox.Tests
             var effect = scope.Effect(EffectBuilder.Duration("GE_Scaled", duration));
 
             core.TryApplyEffect(core.MakeEffectSpec(effect, level: 3f), out var active);
-            Assert.That(active.TotalDuration, Is.EqualTo(6f));
+            Assert.That(active.TotalTime, Is.EqualTo(6f));
         }
 
         [Test]
@@ -326,7 +326,7 @@ namespace toolbox.Tests
 
             Assert.That(core.ActiveEffects.Count, Is.EqualTo(1));
             Assert.That(active.StackCount, Is.EqualTo(2), "capped at max stacks");
-            Assert.That(active.RemainingDuration, Is.EqualTo(4f), "refreshed on stack");
+            Assert.That(active.RemainingTime, Is.EqualTo(4f), "refreshed on stack");
             Assert.That(core.Attributes.GetValue(health), Is.EqualTo(60f));
         }
 

@@ -68,10 +68,10 @@ namespace toolbox.AbilitySystem
                 if (!AbilitySystemCore.GrantsAnyOf(active.Spec.Definition.GrantedTags, cooldown.GrantedTags))
                     continue;
 
-                if (active.RemainingDuration > result.Remaining)
+                if (active.RemainingTime > result.Remaining)
                 {
-                    result.Remaining = active.RemainingDuration;
-                    result.Total = active.TotalDuration;
+                    result.Remaining = (float)active.RemainingTime;
+                    result.Total = (float)active.TotalTime;
                 }
             }
 

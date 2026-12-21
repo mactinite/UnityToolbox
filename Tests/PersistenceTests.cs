@@ -55,8 +55,8 @@ namespace toolbox.Tests
 
             Assert.That(report.HasIssues, Is.False, report.ToString());
             var active = Single(restored, flu);
-            Assert.That(active.RemainingDuration, Is.EqualTo(6f).Within(Tolerance));
-            Assert.That(active.TotalDuration, Is.EqualTo(10f).Within(Tolerance));
+            Assert.That(active.RemainingTime, Is.EqualTo(6f).Within(Tolerance));
+            Assert.That(active.TotalTime, Is.EqualTo(10f).Within(Tolerance));
             Assert.That(restored.Attributes.GetValue(health), Is.EqualTo(80f));
             Assert.That(restored.Attributes.GetBaseValue(health), Is.EqualTo(100f));
             Assert.That(restored.Tags.HasTag(sick), Is.True);
@@ -84,8 +84,8 @@ namespace toolbox.Tests
 
             Assert.That(report.HasIssues, Is.False, report.ToString());
             var active = Single(restored, trait);
-            Assert.That(float.IsPositiveInfinity(active.RemainingDuration), Is.True);
-            Assert.That(float.IsPositiveInfinity(active.TotalDuration), Is.True);
+            Assert.That(double.IsPositiveInfinity(active.RemainingTime), Is.True);
+            Assert.That(double.IsPositiveInfinity(active.TotalTime), Is.True);
             Assert.That(restored.Attributes.GetValue(strength), Is.EqualTo(15f));
             Assert.That(restored.Tags.HasTag(status), Is.True);
 
@@ -135,7 +135,7 @@ namespace toolbox.Tests
             Assert.That(report.HasIssues, Is.False, report.ToString());
             var active = Single(restored, fed);
             Assert.That(active.StackCount, Is.EqualTo(3));
-            Assert.That(active.RemainingDuration, Is.EqualTo(5f).Within(Tolerance));
+            Assert.That(active.RemainingTime, Is.EqualTo(5f).Within(Tolerance));
             Assert.That(restored.Attributes.GetValue(health), Is.EqualTo(130f));
 
             restored.TryApplyEffect(fed);

@@ -13,8 +13,12 @@ namespace toolbox.AbilitySystem
     [Serializable]
     public sealed class AbilitySystemSnapshot
     {
-        /// <summary>Format version written by this build of Toolbox.</summary>
-        public const int CurrentVersion = 1;
+        /// <summary>
+        /// Format version written by this build of Toolbox. 2: effect timers (<see cref="ActiveEffectSnapshot.remainingDuration"/>,
+        /// <see cref="ActiveEffectSnapshot.totalDuration"/>, <see cref="ActiveEffectSnapshot.timeUntilPeriodTick"/>) are
+        /// doubles. Version 1 wrote them as floats; restoring a v1 snapshot reads them back as float values.
+        /// </summary>
+        public const int CurrentVersion = 2;
 
         public int version = CurrentVersion;
         public List<AttributeBaseSnapshot> attributes = new();
@@ -51,13 +55,17 @@ namespace toolbox.AbilitySystem
 
         /// <summary>True for Infinite effects; the duration fields are then 0 (JSON has no infinity).</summary>
         public bool isInfinite;
-        public float remainingDuration;
-        public float totalDuration;
+
+        /// <summary>Time left (<see cref="ActiveGameplayEffect.RemainingTime"/>); a double since version 2.</summary>
+        public double remainingDuration;
+
+        /// <summary>Full duration (<see cref="ActiveGameplayEffect.TotalTime"/>); a double since version 2.</summary>
+        public double totalDuration;
 
         public int stackCount = 1;
 
-        /// <summary>Time until the next periodic execution (periodic effects only).</summary>
-        public float timeUntilPeriodTick;
+        /// <summary>Time until the next periodic execution (periodic effects only); a double since version 2.</summary>
+        public double timeUntilPeriodTick;
 
         public bool isInhibited;
 
